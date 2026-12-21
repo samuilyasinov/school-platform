@@ -1,20 +1,17 @@
-import Database from "better-sqlite3";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { DATABASE_URL } from "$app/env/private";
+import pg from "pg";
+import schema from "./schema_dev.sql?raw";
 
-const DB_PATH = "lms.sqlite";
+const globals = globalThis as typeof globalThis & { pool?: pg.Pool };
 
-export function open() {
-    rmSync("lms.sqlite", { force: true });
-    const isNew = !existsSync(DB_PATH);
-    const db = new Database(DB_PATH);
+export async function open() {
+    globals.pool?.end();
+    const pool = new pg.Pool({ connectionString: DATABASE_URL });
+    globals.pool = pool;
 
-    if (isNew) {
-        db.exec(
-            readFileSync(new URL("./schema_dev.sql", import.meta.url), "utf-8"),
-        );
-    }
-
-    return db;
+    await pool.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
+    await pool.query(schema);
+    return pool;
 }
 
-export const db = open();
+export const pool = await open();

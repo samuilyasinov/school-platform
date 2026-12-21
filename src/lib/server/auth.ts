@@ -1,5 +1,5 @@
 import z, { ZodType } from "zod";
-import { db } from "./db";
+import { pool } from "./db";
 
 const ForgotPassword = z.object({
     emailAddress: z.email(),
@@ -69,29 +69,28 @@ export async function signIn(input: unknown) {
     if (!v.ok) return v;
 }
 
-const createUser = db.prepare(`
+const createUser = pool.query(`
     INSERT INTO users (display_name, handle, email_address, password_hash)
-    VALUES (?, ?, ?, ?)`);
+    VALUES ($1, $2, $3, $4)`);
 
-const createPerson = db.prepare(`
+const createPerson = pool.query(`
     INSERT INTO persons (first_name, last_name, birthday, phone_number, address_id, user_id)
-    VALUES (?, ?, ?, ?, ?, ?)`);
+    VALUES ($1, $2, $3, $4, $5, $6)`);
 
-const createAddress = db.prepare(`
+const createAddress = pool.query(`
     INSERT INTO addresses (street, house_number, locality_id)
-    VALUES (?, ?, ?)`);
+    VALUES ($1, $2, $3)`);
 
-const createLocality = db.prepare(`
+const createLocality = pool.query(`
     INSERT INTO localities (postal_code, name)
-    VALUES (?, ?)`);
+    VALUES ($1, $2)`);
 
 export async function signUp(input: unknown) {
     const v = validate(input, SignUp);
     if (!v.ok) return v;
 
-    const existingUser = db
-        .prepare(`SELECT id FROM users WHERE email_address = ? OR handle = ?`)
-        .run(v.data.emailAddress, v.data.handle);
-
-    const signUpTx = db.transaction(() => {});
+    const existingUser = pool.query(
+        `SELECT id FROM users WHERE email_address = $1 OR handle = $2`,
+        [v.data.emailAddress, v.data.handle],
+    );
 }
